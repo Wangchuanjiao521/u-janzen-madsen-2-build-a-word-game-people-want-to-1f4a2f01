@@ -1,46 +1,37 @@
-// Echo Ladder hand-in program for make.fun's word-game bounty.
-// The playable game is the static app under game/; this program copies that
-// app and the maker's screenshots to the grader output directory, then writes
-// dossier.json with the vendored make.fun dossier library. It uses only the
-// Node standard library and reads nothing outside this repository.
+// Hand-in program for the Echo Chain word game entry.
+//
+// Copies the repository's game/ and screenshots/ directories into the output
+// directory and writes dossier.json there with the dossier house library.
+// In the grader the output directory is /output; MAKEFUN_OUTPUT_DIR stands
+// in for it when running anywhere else.
 
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { buildDossier, type DossierCaps } from './vendor/makefun-game.ts';
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const repoRoot = fileURLToPath(new URL('.', import.meta.url));
-const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+import { buildDossier } from "./vendor/makefun-game.ts";
 
-const caps: DossierCaps = {
+const repoRoot = dirname(fileURLToPath(import.meta.url));
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+
+const DOSSIER_CAPS = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
   game_max_files: 993,
   game_max_bytes: 50331648,
-  game_path_max_bytes: 1000,
 };
 
-const outputNames = ['game', 'screenshots', 'dossier.json'] as const;
-
-function outputPath(name: string): string {
-  return join(outputDir, name);
+function copyEntryTree(name: string): void {
+  // dereference stays off: the gate wants plain files, never symlinks.
+  cpSync(join(repoRoot, name), join(outputDir, name), { recursive: true });
 }
 
-function copyRepoDirectory(name: 'game' | 'screenshots'): void {
-  cpSync(join(repoRoot, name), outputPath(name), { recursive: true });
+function main(): void {
+  mkdirSync(outputDir, { recursive: true });
+  copyEntryTree("game");
+  copyEntryTree("screenshots");
+  const dossier = buildDossier(outputDir, DOSSIER_CAPS);
+  writeFileSync(join(outputDir, "dossier.json"), dossier);
 }
 
-mkdirSync(outputDir, { recursive: true });
-
-// Clear only this hand-in's own outputs so a repeated local run matches the
-// fresh /output directory the grader provides.
-for (const name of outputNames) {
-  rmSync(outputPath(name), { recursive: true, force: true });
-}
-
-copyRepoDirectory('game');
-copyRepoDirectory('screenshots');
-
-const dossier = buildDossier(outputDir, caps);
-writeFileSync(outputPath('dossier.json'), dossier);
-console.log(`Echo Ladder hand-in written to ${outputDir}`);
+main();
