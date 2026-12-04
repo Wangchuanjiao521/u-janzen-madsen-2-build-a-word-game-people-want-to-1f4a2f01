@@ -20,18 +20,27 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
+const outputNames = ['game', 'screenshots', 'dossier.json'] as const;
+
+function outputPath(name: string): string {
+  return join(outputDir, name);
+}
+
+function copyRepoDirectory(name: 'game' | 'screenshots'): void {
+  cpSync(join(repoRoot, name), outputPath(name), { recursive: true });
+}
+
 mkdirSync(outputDir, { recursive: true });
 
 // Clear only this hand-in's own outputs so a repeated local run matches the
 // fresh /output directory the grader provides.
-for (const name of ['game', 'screenshots', 'dossier.json']) {
-  rmSync(join(outputDir, name), { recursive: true, force: true });
+for (const name of outputNames) {
+  rmSync(outputPath(name), { recursive: true, force: true });
 }
 
-cpSync(join(repoRoot, 'game'), join(outputDir, 'game'), { recursive: true });
-cpSync(join(repoRoot, 'screenshots'), join(outputDir, 'screenshots'), {
-  recursive: true,
-});
+copyRepoDirectory('game');
+copyRepoDirectory('screenshots');
 
-writeFileSync(join(outputDir, 'dossier.json'), buildDossier(outputDir, caps));
+const dossier = buildDossier(outputDir, caps);
+writeFileSync(outputPath('dossier.json'), dossier);
 console.log(`Echo Ladder hand-in written to ${outputDir}`);
