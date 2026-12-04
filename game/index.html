@@ -1,639 +1,452 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Echo Ladder — a word game</title>
+<title>Echo Chain — a word game</title>
 <style>
   :root {
-    --paper: #faf6ee;
-    --card: #fffdf7;
-    --ink: #23201a;
-    --muted: #6b6455;
-    --accent: #0f766e;
-    --accent-ink: #ffffff;
-    --amber: #b45309;
-    --amber-bg: #fef3c7;
-    --good: #15803d;
-    --good-bg: #dcfce7;
-    --bad: #b91c1c;
-    --line: #e5ddcb;
-    --tile: #ffffff;
-    --tile-line: #d6cdb4;
+    --ink: #1d2733;
+    --paper: #f7f3e8;
+    --accent: #b5502a;
+    --accent-soft: #f3d9c8;
+    --good: #2e7d4f;
+    --bad: #b03a2e;
+    --tile: #fffdf6;
+    --tile-edge: #d8cdb4;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
+    font-family: Georgia, "Times New Roman", serif;
     background: var(--paper);
     color: var(--ink);
-    font-family: Georgia, "Times New Roman", serif;
-    line-height: 1.45;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 40px;
   }
-  main { max-width: 680px; margin: 0 auto; padding: 20px 16px 48px; }
-  h1 { font-size: 2rem; margin: 8px 0 2px; letter-spacing: 0.02em; }
-  .tagline { color: var(--muted); margin: 0 0 16px; font-style: italic; }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 16px;
-    margin-bottom: 14px;
-    box-shadow: 0 1px 3px rgba(60, 50, 20, 0.08);
+  main { width: min(880px, 100%); }
+  header { text-align: center; margin-bottom: 8px; }
+  h1 { margin: 0; font-size: 44px; letter-spacing: 1px; }
+  h1 .echo { color: var(--accent); }
+  .tagline { margin: 4px 0 0; font-style: italic; color: #5b6672; }
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    gap: 20px;
+    margin-top: 18px;
+    align-items: start;
   }
-  .route { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
-  .route .label { color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; }
-  .tiles { display: flex; gap: 6px; justify-content: center; }
-  .tile {
-    width: 52px; height: 60px;
-    display: flex; align-items: center; justify-content: center;
-    background: var(--tile);
-    border: 2px solid var(--tile-line);
-    border-radius: 10px;
-    font-size: 1.7rem; font-weight: bold;
-    text-transform: uppercase;
-    font-family: "Courier New", monospace;
+  .panel {
+    background: #fffdf6;
+    border: 1px solid var(--tile-edge);
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 2px 8px rgba(29, 39, 51, 0.06);
   }
-  .tile.matched { border-color: var(--good); background: var(--good-bg); }
-  .tile.changed { border-color: var(--amber); background: var(--amber-bg); }
-  .tile.small { width: 34px; height: 40px; font-size: 1.1rem; border-width: 1px; border-radius: 7px; }
-  .arrow { font-size: 1.4rem; color: var(--muted); }
-  .stats { display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: center; margin-top: 10px; font-size: 0.95rem; }
+  .howto h2, .found h2 { margin: 0 0 8px; font-size: 19px; }
+  .howto p, .howto li { font-size: 15px; line-height: 1.45; }
+  .howto ul { margin: 6px 0 0; padding-left: 20px; }
+  .howto .twist { background: var(--accent-soft); border-radius: 8px; padding: 8px 10px; }
+  .stats {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    font-size: 17px;
+    margin-bottom: 12px;
+  }
   .stats b { font-variant-numeric: tabular-nums; }
-  form.move { display: flex; gap: 8px; margin-top: 14px; }
-  form.move input {
-    flex: 1; min-width: 0;
-    font-size: 1.25rem; padding: 10px 12px;
-    border: 2px solid var(--tile-line); border-radius: 10px;
-    text-transform: uppercase; letter-spacing: 0.15em;
-    font-family: "Courier New", monospace;
-    background: #fff; color: var(--ink);
+  .stats .label { color: #5b6672; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
+  .tiles { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px; }
+  .tile {
+    width: 54px; height: 60px;
+    font-size: 28px; font-weight: bold;
+    background: var(--tile);
+    border: 2px solid var(--tile-edge);
+    border-bottom-width: 4px;
+    border-radius: 10px;
+    cursor: pointer;
+    text-transform: uppercase;
+    font-family: inherit;
   }
-  form.move input:focus { outline: 3px solid var(--accent); outline-offset: 1px; }
-  button {
-    font: inherit; cursor: pointer;
-    border: 1px solid var(--tile-line); border-radius: 10px;
-    background: #fff; color: var(--ink); padding: 10px 14px;
+  .tile:hover:not(:disabled) { border-color: var(--accent); }
+  .tile:disabled { opacity: 0.35; cursor: default; }
+  .tile.echo-hint { border-color: var(--accent); background: var(--accent-soft); }
+  .entry-row { display: flex; gap: 8px; }
+  #entry {
+    flex: 1;
+    font-size: 24px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    padding: 10px 12px;
+    border: 2px solid var(--tile-edge);
+    border-radius: 10px;
+    font-family: inherit;
+    background: #fff;
   }
-  button:hover { border-color: var(--accent); }
-  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
-  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: bold; }
-  button:disabled { opacity: 0.45; cursor: default; }
-  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .message { min-height: 1.5em; margin-top: 12px; font-size: 1.02rem; }
-  .message.bad { color: var(--bad); }
-  .message.good { color: var(--good); }
-  .history { list-style: none; margin: 8px 0 0; padding: 0; }
-  .history li { display: flex; gap: 10px; align-items: center; padding: 5px 0; border-top: 1px dashed var(--line); }
-  .history .note { color: var(--muted); font-size: 0.9rem; }
-  .endpanel { display: none; margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--good-bg); border: 1px solid var(--good); }
-  .endpanel.lost { background: #fee2e2; border-color: var(--bad); }
-  .endpanel.show { display: block; }
-  .stars { font-size: 1.5rem; letter-spacing: 0.2em; }
-  .share { width: 100%; margin-top: 8px; font-family: "Courier New", monospace; font-size: 0.9rem; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
-  h2 { font-size: 1.1rem; margin: 0 0 8px; }
-  ul.rules { margin: 0; padding-left: 20px; }
-  ul.rules li { margin: 4px 0; }
-  .mode { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
-  .mode .spacer { flex: 1; }
-  .small-note { color: var(--muted); font-size: 0.9rem; }
-  @media (max-width: 480px) {
-    .tile { width: 44px; height: 52px; font-size: 1.4rem; }
-    h1 { font-size: 1.6rem; }
+  button.action {
+    font-family: inherit;
+    font-size: 17px;
+    padding: 10px 18px;
+    border-radius: 10px;
+    border: 2px solid var(--accent);
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
   }
+  button.action.secondary { background: transparent; color: var(--accent); }
+  button.action:disabled { opacity: 0.4; cursor: default; }
+  #message { min-height: 26px; font-size: 17px; margin: 12px 0 0; }
+  #message.good { color: var(--good); }
+  #message.bad { color: var(--bad); }
+  .chain-line { font-size: 16px; color: #5b6672; margin-top: 6px; }
+  .chain-line b { color: var(--accent); text-transform: uppercase; letter-spacing: 1px; }
+  .found ul { margin: 0; padding-left: 20px; font-size: 16px; line-height: 1.5; }
+  .found .empty { color: #5b6672; font-style: italic; }
+  .overlay {
+    display: none;
+    text-align: center;
+    padding: 28px 18px;
+  }
+  .overlay.show { display: block; }
+  .overlay h2 { font-size: 32px; margin: 0 0 8px; }
+  .overlay p { font-size: 18px; }
+  .hidden { display: none !important; }
+  @media (max-width: 720px) { .layout { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>Echo Ladder</h1>
-  <p class="tagline">Change one letter. Never echo the same rung twice.</p>
+  <header>
+    <h1><span class="echo">Echo</span> Chain</h1>
+    <p class="tagline">Build words from the tiles — but every word must echo the one before it.</p>
+  </header>
 
-  <div class="mode">
-    <button id="mode4" class="primary" type="button">Cozy · 4 letters</button>
-    <button id="mode5" type="button">Bold · 5 letters</button>
-    <span class="spacer"></span>
-    <span class="small-note" id="puzzleLabel">Puzzle 1</span>
-  </div>
-
-  <section class="card" aria-label="Game">
-    <div class="route">
-      <span class="label">Start</span>
-      <div class="tiles" id="startTiles" aria-label="Start word"></div>
-      <span class="arrow" aria-hidden="true">→</span>
-      <span class="label">Target</span>
-      <div class="tiles" id="targetTiles" aria-label="Target word"></div>
-    </div>
-
-    <div style="margin-top:16px">
-      <div class="label" style="text-align:center;color:var(--muted);font-size:0.85rem;text-transform:uppercase;letter-spacing:0.08em">You are here</div>
-      <div class="tiles" id="currentTiles" aria-label="Current word" style="margin-top:6px"></div>
-    </div>
-
-    <div class="stats" aria-label="Game status">
-      <span>Moves left <b id="movesLeft">–</b></span>
-      <span>Par <b id="par">–</b></span>
-      <span>Score <b id="score">100</b></span>
-      <span>Streak <b id="streak">0</b></span>
-    </div>
-
-    <form class="move" id="moveForm">
-      <label class="small-note" for="guess" style="position:absolute;left:-9999px">Your next word</label>
-      <input id="guess" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="TYPE NEXT WORD" aria-describedby="message">
-      <button class="primary" type="submit" id="submitBtn">Climb</button>
-    </form>
-
-    <div class="tools">
-      <button type="button" id="hintBtn">Hint (−15)</button>
-      <button type="button" id="undoBtn">Undo (−5)</button>
-      <button type="button" id="newBtn">New puzzle</button>
-      <button type="button" id="restartBtn">Restart ladder</button>
-    </div>
-
-    <p class="message" id="message" aria-live="polite"></p>
-
-    <div class="endpanel" id="endPanel">
-      <div class="stars" id="stars" aria-label="Stars earned"></div>
-      <p id="endText" style="margin:6px 0"></p>
-      <textarea class="share" id="shareText" rows="3" readonly aria-label="Shareable result"></textarea>
-      <div class="tools">
-        <button type="button" id="copyBtn">Copy result</button>
-        <button type="button" id="nextBtn" class="primary">Next puzzle</button>
+  <div class="layout">
+    <section class="panel" id="play-panel">
+      <div class="stats">
+        <span><span class="label">Score</span> <b id="score">0</b></span>
+        <span><span class="label">Words</span> <b id="word-count">0</b> / <b id="word-goal">8</b></span>
+        <span><span class="label">Time</span> <b id="clock">2:00</b></span>
+        <span><span class="label">Chain</span> <b id="chain-mult">x1</b></span>
       </div>
-    </div>
 
-    <h2 style="margin-top:16px">Your ladder</h2>
-    <ol class="history" id="history"></ol>
-  </section>
+      <div class="tiles" id="tiles" aria-label="Letter tiles"></div>
 
-  <section class="card" id="howto" aria-label="How to play">
-    <h2>How to play</h2>
-    <ul class="rules">
-      <li>Climb from the <b>start</b> word to the <b>target</b> word.</li>
-      <li>Each move changes <b>exactly one letter</b> and must make a word in the game's pocket dictionary.</li>
-      <li><b>Echo rule:</b> never change the same letter position twice in a row. A shortest ladder never needs to — the rule only catches wandering.</li>
-      <li>Letters that already match the target glow green. Matching a new one earns <b>resonance</b> (+10).</li>
-      <li>You have <b>par + 4</b> moves. Rejected guesses cost nothing, so experiment freely.</li>
-      <li>Finish at or under par for three stars.</li>
-    </ul>
-    <p class="small-note" id="dictNote"></p>
-  </section>
+      <div class="entry-row">
+        <input id="entry" type="text" autocomplete="off" spellcheck="false"
+               aria-label="Type your word" placeholder="TYPE A WORD">
+        <button class="action" id="submit-word">Play word</button>
+        <button class="action secondary" id="clear-word">Clear</button>
+      </div>
+
+      <p id="message" aria-live="polite"></p>
+      <p class="chain-line" id="chain-line">Your first word can be anything you can build.</p>
+
+      <div class="overlay" id="end-overlay">
+        <h2 id="end-title">Time!</h2>
+        <p id="end-text"></p>
+        <button class="action" id="restart">Play again</button>
+      </div>
+    </section>
+
+    <aside>
+      <section class="panel howto">
+        <h2>How to play</h2>
+        <p class="twist"><b>The twist:</b> each word you play must <b>echo</b> your previous
+        word — it has to share at least one letter with it. Echo two or more letters and
+        your chain multiplier grows.</p>
+        <ul>
+          <li>Build words of 3+ letters from the tiles. Each tile can be used once per word.</li>
+          <li>Type with the keyboard, or click tiles to spell. Press Enter to play a word.</li>
+          <li>Find <b>8 words</b> before the 2-minute clock runs out to win.</li>
+          <li>Score: 10 points per letter, times your chain multiplier.</li>
+          <li>Tiles glowing orange are letters your next word can echo.</li>
+        </ul>
+      </section>
+      <section class="panel found" style="margin-top:20px">
+        <h2>Words found</h2>
+        <ul id="found-list"><li class="empty">None yet — good luck!</li></ul>
+      </section>
+    </aside>
+  </div>
 </main>
 
 <script>
 "use strict";
 
-// Pocket dictionary: common words only. Same list as main.ts.
-var WORDS4_TEXT =
-  "aunt back bake bald ball band bank bare bark barn base bash bath bear beat beef been beer bell belt " +
-  "bend bent best bill bite boat boil bold bolt bond bone book boot bore born boss both bowl bulk bull " +
-  "bump burn bury bush busy cake calf call calm came camp cane cape card care carp cart case cash cast " +
-  "cave cell cent chap chat chip chop clad clam clan clap clay clip coal coat code coil coin cold colt " +
-  "comb come cook cool cope copy cord core cork corn cost cozy crab crew crop crow cube cure curl cute " +
-  "damp dare dark darn dart dash data date dawn dead deaf deal dean dear debt deck deed deep deer dent " +
-  "deny desk dial dice died diet dime dine ding dirt dish disk dive dock doll dome done door dose dove " +
-  "down drip drop dual duck dude dull dump dusk dust earn ease east easy else face fact fade fail fair " +
-  "fake fame farm fast fate fear feat feed feel feet fell felt file fill film find fine fire firm fish " +
-  "fist five flag flat flaw fled flee flip flow foam foil fold folk fond font food fool foot ford fore " +
-  "fork form fort foul four free fuel full fund fuse gain game gate gave gaze gear gift give glad glow " +
-  "goal goat gold golf gone good gown grab gram gray grid grin grip grit grow gulf hail hair half hall " +
-  "halo halt hand hang hard harm harp hash hate have haze head heal heap hear heat heel held hell helm " +
-  "help herb herd here hero hide hike hill hint hire hive hold hole holy home hone hood hoof hook hoop " +
-  "hope horn hose host hour howl hull hunt hurt hush item jeep jerk jest join joke jolt jump just keen " +
-  "keep kick kind king kiss kite knee knew knit knot know lace lack laid lake lamb lamp land lane last " +
-  "late lawn lead leaf leak lean leap left lend lens lent less lick life lift like limb lime line link " +
-  "list live load loaf loan lock loft lone long look loom loop lord lore lose loss lost loud love luck " +
-  "lump lung lure lush lust lute made maid mail main make male mall mane many mare mark mask mass mast " +
-  "mate math maze meal mean meat meek meet melt mend menu mere mesh mess mice mild mile milk mill mind " +
-  "mine mint mire miss mist mite mode mold mole molt mood moon moor moss most moth move much mule muse " +
-  "mush must mute myth nail name navy near neat neck need nest next nice nick nine node none noon norm " +
-  "nose note noun nude oath pace pack pact page paid pail pain pair pale palm pane pant park part pass " +
-  "past path pave pawn peak pear peek peel peer pelt perk pest pick pied pier pile pill pine ping pink " +
-  "pint pipe plan play plot poem poet poke pole poll pond pony pool poor pore pork port pose post pour " +
-  "pray prep prey prim prop pull pulp pump pure push race rack raft rage raid rail rain rake ramp rank " +
-  "rant rare rash rate rave read real reap rear reed reef reel rein rent rest rice rich ride rife rift " +
-  "rile ring riot ripe rise risk road roam roar robe rock rode role roll roof rook room root rope rose " +
-  "rosy ruin rule rung rush rust sack safe saga sage said sail sake sale salt same sand sane sang sank " +
-  "sash save scan scar seal seam seat seed seek seem seen seep sell send sent shed shoe shop shot show " +
-  "shut sick side silk sill sing sink site size skew skin slab slam slap sled slim slip slot slow snap " +
-  "snip snow soak soap soar sock soda sofa soft soil sold sole some song soon sore sort soul soup sour " +
-  "span spin spot spur stab stag star stay stem step stew stir stop stub stud surf swan swap swim tail " +
-  "take tale talk tall tame tank tape tart task teal team tear teem teen tell tend tent term test text " +
-  "than that thaw them then they thin this tick tide tidy tied tier tile till tilt time tine ting tiny " +
-  "tire toad toil told toll tomb tone took tool toot tore torn toss tour town tram trap tray tree trek " +
-  "trim trio trip trot true tube tuck tune turf turn twin type unit vain vale vamp vase vast veal vein " +
-  "vend vent verb very vest vial vice vine volt vote wade wage wait wake walk wall wand want ward warm " +
-  "warn warp wash wasp wave wavy weak wear weed week weep weld well went were west what when whip wide " +
-  "wife wild will wilt wind wine wing wink wipe wire wise wish wisp with wolf womb wood wool word wore " +
-  "work worm worn wrap writ yard yarn yawn year yell yoke yolk your zeal zero zone zoom";
-
-var WORDS5_TEXT =
-  "aired baked baker balls based bases basic basil basin basis belle bells belly bided bides biked bikes bills bolls boney " +
-  "bored borer bores boxer bulky bulls bully bused buses caked cakes calls caned canes caped caper capes cased cases cater " +
-  "caved caves cello cells cider cited cites coded coder codes codex comes comet coney coped coper copes cored corer cores " +
-  "coved coven cover coves covet covey cower cubed cubes culls cured curer cures cuter cutes daily dairy daisy dally dared " +
-  "darer dated dates dazed defer dells deter diced dices dicey dicky diked dikes dills dilly dimly dined diner dines dived " +
-  "diver dives doled doles dolls domed domes doped doper dopes dosed doser doses doted doter dotes doves duded dudes duked " +
-  "dukes dulls duned dunes duped duper dupes eager eased easel eases eaten eater enter ester fairy faked fakes falls famed " +
-  "fames fated fates fells fever fewer fiber filed filer files filet fills filly fined finer fines fired firer fires fitly " +
-  "fiver fixed fixer folly fully fumed fumes fused fuses gaily galas gales galls games gamey gaped gapes gated gates gayly " +
-  "gazed gazer gazes genes genet gents genus gibed giber gibes gifts gigas giged gilds gills gilts gined gines giras girds " +
-  "girls girly girns girts giver gored gores gulls hades hails hairs hairy hakes haled haler hales halls halts hated hater " +
-  "hells hides hiked hikes hills hires hived hives holed holes homed homer homes honed honer hones honey hoped hoper hopes " +
-  "hosed hoses hulls jaded jades jived jives joked joker jokes juked jukes kills kited kites lakes lamed lames lanes later " +
-  "laved laves liked liker likes limed limes lined liner lines lived liver lives lobed lobes lolls loped lopes loved lover " +
-  "loves lubed lubes luges lulls lured lures luted lutes maker makes malls maned manes mated mater mates miles mills mimed " +
-  "mimes mined miner mines mired mires moled moles molls money moped mopes moved mover moves muled mules mulls mured mures " +
-  "mused muser muses muted muter mutes named names nines noded nodes nosed noses noted noter notes nuded nudes nuked nukes " +
-  "nulls palls paned panes paper pater paved paver paves piked pikes piled piles pills pined pines pings pinks pinto pints " +
-  "piped piper pipes poked poker pokes poled poles polls popes pored pores posed poser poses puked pukes puled pules pulls " +
-  "purer raked rakes raped rapes rated rater rates raved raver raves riced rices rider rides riled riles rills ripen ripes " +
-  "rived river rives robed robes roled roles rolls roped roper ropes roses roved rover roves ruled ruler rules rused ruses " +
-  "sakes sated sates saved saver saves sells sided sides sills sired sires sited sites sized sizer sizes soled soles sored " +
-  "sores taker takes tamed tames taped taper tapes tells tided tides tiled tiles tills timed timer times tined tines tired " +
-  "tires toked tokes tolls toned toner tones totes tubed tuber tubes tuned tuner tunes typed typer types vases vined vines " +
-  "voted voter votes waked wakes walls waned wanes water waved waver waves wells widen wider wiled wiles wills wined wines " +
-  "wiped wiper wipes wired wirer wires wised wises yells yodel yoked yokel yules zoned zones";
-
-function patternKey(word, position) {
-  return word.slice(0, position) + "*" + word.slice(position + 1);
-}
-
-function buildIndex(words) {
-  var buckets = {};
-  var set = {};
-  words.forEach(function (word) {
-    set[word] = true;
-    for (var i = 0; i < word.length; i++) {
-      var key = patternKey(word, i);
-      if (!buckets[key]) buckets[key] = [];
-      buckets[key].push(word);
-    }
-  });
-  return { words: words, set: set, buckets: buckets };
-}
-
-function neighbours(index, word) {
-  var out = [];
-  for (var i = 0; i < word.length; i++) {
-    var bucket = index.buckets[patternKey(word, i)] || [];
-    for (var j = 0; j < bucket.length; j++) {
-      if (bucket[j] !== word) out.push(bucket[j]);
-    }
+// One round: a tile set plus the words that can be built from it.
+const ROUNDS = [
+  {
+    letters: "AEINRST",
+    words: ["ART", "EAR", "EAT", "ERA", "NET", "RAN", "RAT", "SAT", "SEA", "SET",
+            "SIN", "SIR", "TAR", "TEA", "TEN", "TIN", "AIR", "ANT", "REST", "RANT",
+            "TARE", "TEAR", "TIER", "TIRE", "TRAIN", "RAINS",
+            "STAIR", "SATIN", "STAIN", "RETAIN", "NASTIER"]
+  },
+  {
+    letters: "AELPRST",
+    words: ["ALE", "APE", "ART", "EAR", "EAT", "ERA", "LAP", "LET", "PAL", "PAT",
+            "PEA", "PET", "RAP", "RAT", "SAP", "SAT", "SEA", "SET", "TAP", "TAR",
+            "TEA", "PLEAT", "PLATE", "PLEA", "PLASTER", "PASTEL", "PETAL", "LEAPT",
+            "STAPLE", "PLATES", "ALERTS"]
+  },
+  {
+    letters: "DEILNRS",
+    words: ["DEN", "DIE", "DIN", "ELD", "END", "LED", "LID", "RED", "RID",
+            "SIN", "SIR", "SLIDE", "DINES", "LINER", "LINES", "RINSE", "SIDER",
+            "SNAIL", "SLIDER", "DINERS", "RENDS"]
   }
-  return out;
+];
+
+const WORD_GOAL = 8;
+const ROUND_SECONDS = 120;
+
+const els = {
+  tiles: document.getElementById("tiles"),
+  entry: document.getElementById("entry"),
+  submit: document.getElementById("submit-word"),
+  clear: document.getElementById("clear-word"),
+  message: document.getElementById("message"),
+  chainLine: document.getElementById("chain-line"),
+  score: document.getElementById("score"),
+  wordCount: document.getElementById("word-count"),
+  wordGoal: document.getElementById("word-goal"),
+  clock: document.getElementById("clock"),
+  chainMult: document.getElementById("chain-mult"),
+  foundList: document.getElementById("found-list"),
+  endOverlay: document.getElementById("end-overlay"),
+  endTitle: document.getElementById("end-title"),
+  endText: document.getElementById("end-text"),
+  restart: document.getElementById("restart")
+};
+
+const params = new URLSearchParams(location.search);
+const seed = Number(params.get("seed") || 1) || 1;
+const shot = params.get("shot") || "";
+
+let round = null;
+let foundWords = [];
+let lastWord = "";
+let chainStreak = 0;
+let score = 0;
+let secondsLeft = ROUND_SECONDS;
+let timerId = null;
+let gameOver = false;
+
+function pickRound() {
+  return ROUNDS[Math.abs(seed - 1) % ROUNDS.length];
 }
 
-function changedPosition(a, b) {
-  var pos = -1, diffs = 0;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] !== b[i]) { diffs++; pos = i; }
+function letterCounts(text) {
+  const counts = {};
+  for (const ch of text) counts[ch] = (counts[ch] || 0) + 1;
+  return counts;
+}
+
+function canBuild(word) {
+  const have = letterCounts(round.letters);
+  const need = letterCounts(word);
+  for (const ch of Object.keys(need)) {
+    if ((have[ch] || 0) < need[ch]) return false;
   }
-  return diffs === 1 ? pos : -1;
+  return true;
 }
 
-function reconstructPath(prev, start, target) {
-  var path = [target];
-  var cursor = target;
-  while (cursor !== start) {
-    cursor = prev[cursor];
-    path.unshift(cursor);
-  }
-  return path;
-}
-
-function bfsPath(index, start, target) {
-  if (start === target) return [start];
-  var prev = {};
-  var seen = {};
-  seen[start] = true;
-  var frontier = [start];
-  while (frontier.length) {
-    var next = [];
-    for (var f = 0; f < frontier.length; f++) {
-      var nbs = neighbours(index, frontier[f]);
-      for (var n = 0; n < nbs.length; n++) {
-        var nb = nbs[n];
-        if (seen[nb]) continue;
-        seen[nb] = true;
-        prev[nb] = frontier[f];
-        if (nb === target) return reconstructPath(prev, start, target);
-        next.push(nb);
-      }
-    }
-    frontier = next;
-  }
-  return null;
-}
-
-var params = new URLSearchParams(window.location.search);
-var seedParam = Number(params.get("seed"));
-var rng = Number.isFinite(seedParam) && params.has("seed") ? mulberry32(seedParam) : Math.random;
-
-function mulberry32(seed) {
-  var a = seed >>> 0;
-  return function () {
-    a = (a + 0x6d2b79f5) >>> 0;
-    var t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function randomItem(items) {
-  return items[Math.floor(rng() * items.length)];
-}
-
-function makePuzzle(index) {
-  var minDist = 3;
-  var maxDist = index.words[0].length === 4 ? 5 : 6;
-  for (var attempt = 0; attempt < 400; attempt++) {
-    var start = randomItem(index.words);
-    var dist = {};
-    var prev = {};
-    dist[start] = 0;
-    var frontier = [start];
-    while (frontier.length) {
-      var next = [];
-      for (var f = 0; f < frontier.length; f++) {
-        var nbs = neighbours(index, frontier[f]);
-        for (var n = 0; n < nbs.length; n++) {
-          var nb = nbs[n];
-          if (dist[nb] !== undefined) continue;
-          dist[nb] = dist[frontier[f]] + 1;
-          prev[nb] = frontier[f];
-          next.push(nb);
-        }
-      }
-      frontier = next;
-    }
-    var candidates = [];
-    for (var word in dist) {
-      if (dist[word] >= minDist && dist[word] <= maxDist) candidates.push(word);
-    }
-    if (!candidates.length) continue;
-    var target = randomItem(candidates);
-    return { start: start, target: target, par: dist[target], path: reconstructPath(prev, start, target) };
-  }
-  return null;
-}
-
-function matchedPositions(word, target) {
-  var n = 0;
-  for (var i = 0; i < word.length; i++) if (word[i] === target[i]) n++;
-  return n;
-}
-
-// ----- game state -----
-
-var INDEX4 = buildIndex(WORDS4_TEXT.split(" "));
-var INDEX5 = buildIndex(WORDS5_TEXT.split(" "));
-var mode = 4;
-var index = INDEX4;
-var puzzle = null;
-var state = null;
-var puzzleNumber = 0;
-var streak = 0;
-
-var el = {};
-["startTiles","targetTiles","currentTiles","movesLeft","par","score","streak","guess","message","history","endPanel","stars","endText","shareText","puzzleLabel","dictNote","hintBtn","undoBtn","submitBtn"].forEach(function (id) {
-  el[id] = document.getElementById(id);
-});
-
-function newState(p) {
-  return {
-    puzzle: p,
-    current: p.start,
-    lastChangedPos: -1,
-    movesUsed: 0,
-    movesLeft: p.par + 4,
-    score: 100,
-    history: [{ word: p.start, note: "start" }],
-    undosLeft: 2,
-    over: false,
-    won: false
-  };
-}
-
-function tileRow(word, target, changedPos, small) {
-  var tiles = [];
-  for (var i = 0; i < word.length; i++) {
-    var cls = "tile" + (small ? " small" : "");
-    if (i === changedPos) cls += " changed";
-    else if (word[i] === target[i]) cls += " matched";
-    tiles.push('<span class="' + cls + '">' + word[i].toUpperCase() + "</span>");
-  }
-  return tiles.join("");
-}
-
-function render() {
-  el.startTiles.innerHTML = tileRow(puzzle.start, puzzle.target, -1, true);
-  el.targetTiles.innerHTML = tileRow(puzzle.target, puzzle.target, -1, true);
-  el.currentTiles.innerHTML = tileRow(state.current, puzzle.target, state.lastChangedPos, false);
-  el.movesLeft.textContent = state.movesLeft;
-  el.par.textContent = puzzle.par;
-  el.score.textContent = state.score;
-  el.streak.textContent = streak;
-  el.puzzleLabel.textContent = "Puzzle " + puzzleNumber + " · " + (mode === 4 ? "Cozy" : "Bold");
-  el.dictNote.textContent = "Pocket dictionary: " + index.words.length + " common " + mode + "-letter words. A guess outside it is simply refused — no move spent, no penalty.";
-  el.guess.maxLength = mode;
-  el.guess.placeholder = mode === 4 ? "TYPE NEXT WORD" : "TYPE NEXT WORD";
-  el.undoBtn.disabled = state.over || state.history.length < 2 || state.undosLeft <= 0;
-  el.hintBtn.disabled = state.over;
-  el.submitBtn.disabled = state.over;
-  el.guess.disabled = state.over;
-
-  var html = "";
-  for (var i = 0; i < state.history.length; i++) {
-    var h = state.history[i];
-    var prevWord = i > 0 ? state.history[i - 1].word : null;
-    var pos = prevWord ? changedPosition(prevWord, h.word) : -1;
-    html += "<li>" + tileRow(h.word, puzzle.target, pos, true) + '<span class="note">' + h.note + "</span></li>";
-  }
-  el.history.innerHTML = html;
+function sharedLetters(a, b) {
+  const inA = new Set(a);
+  const shared = new Set();
+  for (const ch of b) if (inA.has(ch)) shared.add(ch);
+  return shared;
 }
 
 function setMessage(text, kind) {
-  el.message.textContent = text;
-  el.message.className = "message" + (kind ? " " + kind : "");
+  els.message.textContent = text;
+  els.message.className = kind || "";
 }
 
-function starCount() {
-  if (!state.won) return 0;
-  if (state.movesUsed <= puzzle.par) return 3;
-  if (state.movesUsed <= puzzle.par + 2) return 2;
-  return 1;
-}
-
-function finish() {
-  var stars = starCount();
-  el.stars.textContent = state.won ? "★★★☆☆☆".slice(0, stars) + "☆☆☆".slice(0, 3 - stars) : "";
-  el.stars.setAttribute("aria-label", state.won ? stars + " of 3 stars" : "No stars");
-  el.endText.textContent = state.won
-    ? "Target reached in " + state.movesUsed + " moves (par " + puzzle.par + "). Final score " + state.score + "."
-    : "Out of moves. A shortest ladder was " + puzzle.path.map(function (w) { return w.toUpperCase(); }).join(" → ") + ".";
-  var ladder = state.history.map(function (h) { return h.word.toUpperCase(); }).join(" → ");
-  el.shareText.value = "Echo Ladder #" + puzzleNumber + " (" + (mode === 4 ? "Cozy" : "Bold") + "): " +
-    puzzle.start.toUpperCase() + " → " + puzzle.target.toUpperCase() +
-    (state.won ? " in " + state.movesUsed + " moves (par " + puzzle.par + "), " + stars + " star(s), score " + state.score + "." : " — not finished.") +
-    "\n" + ladder;
-  el.endPanel.className = "endpanel show" + (state.won ? "" : " lost");
-}
-
-function applyMove(rawGuess) {
-  var guess = String(rawGuess || "").trim().toLowerCase();
-  if (state.over) { setMessage("This ladder is finished. Start a new puzzle.", "bad"); return; }
-  if (guess.length !== mode || !/^[a-z]+$/.test(guess)) {
-    setMessage("Type a " + mode + "-letter word using letters only.", "bad"); return;
-  }
-  if (guess === state.current) {
-    setMessage("That is the word you are standing on. Change one letter.", "bad"); return;
-  }
-  var pos = changedPosition(state.current, guess);
-  if (pos < 0) {
-    setMessage("Change exactly one letter from " + state.current.toUpperCase() + ".", "bad"); return;
-  }
-  if (!index.set[guess]) {
-    setMessage("“" + guess + "” is not in this game's pocket dictionary, so it does not count. No move spent.", "bad"); return;
-  }
-  if (pos === state.lastChangedPos) {
-    setMessage("Echo rule: position " + (pos + 1) + " changed last move, so this move must change a different position. No move spent.", "bad"); return;
-  }
-  var before = matchedPositions(state.current, puzzle.target);
-  var after = matchedPositions(guess, puzzle.target);
-  var resonance = Math.max(0, after - before) * 10;
-  state.current = guess;
-  state.lastChangedPos = pos;
-  state.movesUsed++;
-  state.movesLeft--;
-  state.score = Math.max(0, state.score - 5 + resonance);
-  var note = "changed position " + (pos + 1) + (resonance > 0 ? " · resonance +" + resonance : "");
-  state.history.push({ word: guess, note: note });
-  el.guess.value = "";
-  if (guess === puzzle.target) {
-    state.over = true;
-    state.won = true;
-    state.score += state.movesLeft * 10;
-    streak++;
-    setMessage("Target reached in " + state.movesUsed + " moves (par " + puzzle.par + ").", "good");
-    render();
-    finish();
-    return;
-  }
-  if (state.movesLeft <= 0) {
-    state.over = true;
-    state.won = false;
-    streak = 0;
-    setMessage("Out of moves.", "bad");
-    render();
-    finish();
-    return;
-  }
-  setMessage(guess.toUpperCase() + " accepted. " + state.movesLeft + " moves left." + (resonance > 0 ? " Resonance +" + resonance + ": a new letter now matches the target." : ""), "good");
-  render();
-  el.guess.focus();
-}
-
-function startPuzzle(keepNumber) {
-  if (!keepNumber) puzzleNumber++;
-  puzzle = makePuzzle(index);
-  state = newState(puzzle);
-  el.endPanel.className = "endpanel";
-  el.guess.value = "";
-  setMessage("Climb from " + puzzle.start.toUpperCase() + " to " + puzzle.target.toUpperCase() + ". Par is " + puzzle.par + " moves; you have " + state.movesLeft + ".", "");
-  render();
-  el.guess.focus();
-}
-
-document.getElementById("moveForm").addEventListener("submit", function (event) {
-  event.preventDefault();
-  applyMove(el.guess.value);
-});
-
-el.hintBtn.addEventListener("click", function () {
-  if (state.over) return;
-  var nbs = neighbours(index, state.current);
-  var suggestion = null;
-  var bestDist = Infinity;
-  for (var i = 0; i < nbs.length; i++) {
-    if (changedPosition(state.current, nbs[i]) === state.lastChangedPos) continue;
-    var path = bfsPath(index, nbs[i], puzzle.target);
-    if (!path) continue;
-    if (path.length - 1 < bestDist) { bestDist = path.length - 1; suggestion = nbs[i]; }
-  }
-  if (!suggestion) { setMessage("No hint available from here.", "bad"); return; }
-  state.score = Math.max(0, state.score - 15);
-  setMessage("Hint (−15): try " + suggestion.toUpperCase() + ".", "");
-  render();
-});
-
-el.undoBtn.addEventListener("click", function () {
-  if (state.over || state.history.length < 2 || state.undosLeft <= 0) return;
-  state.history.pop();
-  state.current = state.history[state.history.length - 1].word;
-  var prevWord = state.history.length >= 2 ? state.history[state.history.length - 2].word : null;
-  state.lastChangedPos = prevWord ? changedPosition(prevWord, state.current) : -1;
-  state.movesUsed--;
-  state.movesLeft++;
-  state.undosLeft--;
-  state.score = Math.max(0, state.score - 5);
-  setMessage("Undone (−5). " + state.undosLeft + " undo(s) left.", "");
-  render();
-  el.guess.focus();
-});
-
-document.getElementById("newBtn").addEventListener("click", function () { startPuzzle(false); });
-document.getElementById("nextBtn").addEventListener("click", function () { startPuzzle(false); });
-document.getElementById("restartBtn").addEventListener("click", function () {
-  state = newState(puzzle);
-  el.endPanel.className = "endpanel";
-  el.guess.value = "";
-  setMessage("Ladder restarted. Same puzzle, fresh score.", "");
-  render();
-  el.guess.focus();
-});
-
-document.getElementById("copyBtn").addEventListener("click", function () {
-  el.shareText.select();
-  var done = function () { setMessage("Result copied.", "good"); };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(el.shareText.value).then(done, function () {
-      document.execCommand("copy");
-      done();
+function renderTiles() {
+  els.tiles.textContent = "";
+  const typed = els.entry.value.toUpperCase();
+  const used = letterCounts(typed);
+  const echoLetters = lastWord ? new Set(lastWord) : new Set();
+  const seen = {};
+  for (const ch of round.letters) {
+    seen[ch] = (seen[ch] || 0) + 1;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "tile";
+    button.textContent = ch;
+    if (echoLetters.has(ch)) button.classList.add("echo-hint");
+    button.disabled = gameOver || seen[ch] <= (used[ch] || 0);
+    button.addEventListener("click", () => {
+      els.entry.value += ch;
+      els.entry.focus();
+      renderTiles();
     });
-  } else {
-    document.execCommand("copy");
-    done();
+    els.tiles.appendChild(button);
   }
+}
+
+function renderStats() {
+  els.score.textContent = String(score);
+  els.wordCount.textContent = String(foundWords.length);
+  els.wordGoal.textContent = String(WORD_GOAL);
+  const m = Math.floor(secondsLeft / 60);
+  const s = String(secondsLeft % 60).padStart(2, "0");
+  els.clock.textContent = m + ":" + s;
+  els.chainMult.textContent = "x" + (1 + chainStreak);
+}
+
+function renderChainLine() {
+  if (!lastWord) {
+    els.chainLine.textContent = "Your first word can be anything you can build.";
+    return;
+  }
+  els.chainLine.innerHTML = "Echo a letter from <b></b> to keep the chain alive.";
+  els.chainLine.querySelector("b").textContent = lastWord;
+}
+
+function renderFound() {
+  els.foundList.textContent = "";
+  if (foundWords.length === 0) {
+    const li = document.createElement("li");
+    li.className = "empty";
+    li.textContent = "None yet — good luck!";
+    els.foundList.appendChild(li);
+    return;
+  }
+  for (const word of foundWords) {
+    const li = document.createElement("li");
+    li.textContent = word;
+    els.foundList.appendChild(li);
+  }
+}
+
+function renderAll() {
+  renderTiles();
+  renderStats();
+  renderChainLine();
+  renderFound();
+}
+
+function endGame(won, reason) {
+  gameOver = true;
+  if (timerId !== null) clearInterval(timerId);
+  timerId = null;
+  els.endTitle.textContent = won ? "You win!" : "Out of time";
+  els.endText.textContent = reason + " Final score: " + score +
+    " with " + foundWords.length + " word" + (foundWords.length === 1 ? "" : "s") + " found.";
+  els.endOverlay.classList.add("show");
+  els.submit.disabled = true;
+  els.clear.disabled = true;
+  els.entry.disabled = true;
+  renderAll();
+}
+
+function playWord(raw) {
+  if (gameOver) return;
+  const word = raw.trim().toUpperCase();
+  if (word.length < 3) {
+    setMessage("Words need at least 3 letters.", "bad");
+    return;
+  }
+  if (!/^[A-Z]+$/.test(word)) {
+    setMessage("Letters only, please.", "bad");
+    return;
+  }
+  if (!canBuild(word)) {
+    setMessage(word + " uses letters you do not have.", "bad");
+    return;
+  }
+  if (foundWords.includes(word)) {
+    setMessage("You already found " + word + ".", "bad");
+    return;
+  }
+  if (!round.words.includes(word)) {
+    setMessage(word + " is not in this round's word list.", "bad");
+    return;
+  }
+  if (lastWord) {
+    const shared = sharedLetters(lastWord, word);
+    if (shared.size === 0) {
+      setMessage(word + " does not echo " + lastWord + " — share at least one letter.", "bad");
+      return;
+    }
+    chainStreak = shared.size >= 2 ? chainStreak + 1 : 0;
+  }
+  const gained = word.length * 10 * (1 + chainStreak);
+  score += gained;
+  foundWords.push(word);
+  lastWord = word;
+  els.entry.value = "";
+  setMessage("Nice — " + word + " scores " + gained + " points.", "good");
+  renderAll();
+  if (foundWords.length >= WORD_GOAL) {
+    endGame(true, "You found " + WORD_GOAL + " echoing words.");
+  }
+}
+
+function startGame() {
+  round = pickRound();
+  foundWords = [];
+  lastWord = "";
+  chainStreak = 0;
+  score = 0;
+  secondsLeft = ROUND_SECONDS;
+  gameOver = false;
+  els.endOverlay.classList.remove("show");
+  els.submit.disabled = false;
+  els.clear.disabled = false;
+  els.entry.disabled = false;
+  els.entry.value = "";
+  setMessage("Build your first word from the tiles.", "");
+  if (timerId !== null) clearInterval(timerId);
+  timerId = setInterval(() => {
+    secondsLeft -= 1;
+    renderStats();
+    if (secondsLeft <= 0) {
+      endGame(false, "The clock ran out.");
+    }
+  }, 1000);
+  renderAll();
+  els.entry.focus();
+}
+
+els.submit.addEventListener("click", () => playWord(els.entry.value));
+els.clear.addEventListener("click", () => {
+  els.entry.value = "";
+  els.entry.focus();
+  renderTiles();
 });
+els.entry.addEventListener("input", () => {
+  els.entry.value = els.entry.value.toUpperCase().replace(/[^A-Z]/g, "");
+  renderTiles();
+});
+els.entry.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") playWord(els.entry.value);
+});
+els.restart.addEventListener("click", startGame);
 
-function setMode(nextMode) {
-  mode = nextMode;
-  index = mode === 4 ? INDEX4 : INDEX5;
-  document.getElementById("mode4").className = mode === 4 ? "primary" : "";
-  document.getElementById("mode5").className = mode === 5 ? "primary" : "";
-  startPuzzle(false);
-}
-document.getElementById("mode4").addEventListener("click", function () { setMode(4); });
-document.getElementById("mode5").addEventListener("click", function () { setMode(5); });
+startGame();
 
-function applyShotState() {
-  var shot = params.get("shot");
-  if (shot === "play") {
-    var movesToShow = Math.max(1, Math.min(2, puzzle.path.length - 2));
-    for (var i = 1; i <= movesToShow; i++) applyMove(puzzle.path[i]);
-    window.scrollTo(0, 0);
-  } else if (shot === "end") {
-    for (var j = 1; j < puzzle.path.length; j++) applyMove(puzzle.path[j]);
-    el.endPanel.scrollIntoView({ block: "center" });
-  } else if (shot === "rules") {
-    document.getElementById("howto").scrollIntoView({ block: "start" });
-  } else {
-    window.scrollTo(0, 0);
+// Screenshot states: ?shot=play shows a round in progress, ?shot=end the finish.
+if (shot === "play" || shot === "end") {
+  const demo = ["TRAIN", "RAINS", "SATIN", "STAIN"];
+  for (const word of demo) {
+    if (round.words.includes(word)) playWord(word);
   }
+  els.entry.value = "STA";
+  renderAll();
 }
-
-startPuzzle(false);
-applyShotState();
+if (shot === "end") {
+  const more = ["ART", "TEAR", "REST", "ANT"];
+  for (const word of more) {
+    if (round.words.includes(word) && !foundWords.includes(word)) playWord(word);
+  }
+  if (!gameOver) endGame(foundWords.length >= WORD_GOAL, "Screenshot finish.");
+}
 </script>
 </body>
 </html>
